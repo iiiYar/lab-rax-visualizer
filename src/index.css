@@ -1,3 +1,12 @@
+@import '@fontsource/ibm-plex-sans/400.css';
+@import '@fontsource/ibm-plex-sans/500.css';
+@import '@fontsource/ibm-plex-sans/600.css';
+@import '@fontsource/ibm-plex-sans-arabic/400.css';
+@import '@fontsource/ibm-plex-sans-arabic/500.css';
+@import '@fontsource/ibm-plex-sans-arabic/600.css';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import './styles/tokens.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -15,9 +24,10 @@ body {
 }
 
 body {
-  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  background: #0f1218;
-  color: #e6e9ef;
+  font-family: 'IBM Plex Sans', 'IBM Plex Sans Arabic', ui-sans-serif, system-ui, sans-serif;
+  background: rgb(var(--surface-1));
+  color: rgb(var(--fg));
+  font-variant-numeric: tabular-nums;
   overflow: hidden;
   overscroll-behavior: none;
   /* Gives control over to OrbitControls */
@@ -28,12 +38,37 @@ body {
 /* thin scrollbars for the CAD-style sidebar */
 .scroll-thin {
   scrollbar-width: thin;
-  scrollbar-color: #3a4150 transparent;
+  scrollbar-color: rgb(var(--surface-3)) transparent;
 }
 .scroll-thin::-webkit-scrollbar {
   width: 8px;
 }
 .scroll-thin::-webkit-scrollbar-thumb {
-  background: #3a4150;
+  background: rgb(var(--surface-3));
   border-radius: 4px;
+}
+
+/* Arabic: joined letters break with any tracking, and marks need taller lines. */
+[dir='rtl'] body {
+  letter-spacing: 0;
+  line-height: 1.6;
+}
+
+/* Directional icons (chevrons, undo/redo) flip in RTL; objects do not. */
+[dir='rtl'] .icon-directional {
+  transform: scaleX(-1);
+}
+
+:focus-visible {
+  outline: 2px solid rgb(var(--accent));
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }

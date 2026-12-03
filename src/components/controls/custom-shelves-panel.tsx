@@ -9,6 +9,7 @@ import type { ShelfU } from '../../domain/types'
 import { useBuildStore } from '../../store/use-build-store'
 import { useCustomShelves } from '../../store/use-custom-shelves'
 import type { ShelfEdit } from '../../store/use-custom-shelves'
+import { openDialog } from '../../ui/feedback'
 import {
   firstMeshGeometry,
   prepareGeometry,
@@ -235,10 +236,15 @@ function ShelfRow({ shelf }: { shelf: CustomShelf }) {
         <button
           type="button"
           className="rounded px-2 py-1 text-xs text-red-300 hover:bg-red-500/20"
-          onClick={() => {
-            if (window.confirm(`Delete "${shelf.label}" from the catalog? Racks that use it keep the slot, shown empty.`)) {
-              void run(() => remove(shelf.id))
-            }
+          onClick={async () => {
+            const ok = await openDialog({
+              title: `Delete "${shelf.label}" from the catalog?`,
+              body: 'Racks that use it keep the slot, shown empty.',
+              confirmLabel: 'Delete',
+              cancelLabel: 'Cancel',
+              tone: 'danger',
+            })
+            if (ok) void run(() => remove(shelf.id))
           }}
         >
           Delete

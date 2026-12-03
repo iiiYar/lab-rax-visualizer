@@ -6,6 +6,8 @@ import { exportCsv } from '../../export/export-csv'
 import { buildShareUrl } from '../../share/url-state'
 import type { BuildState } from '../../domain/types'
 import { Menu } from '../../ui/menu'
+import { openDialog, toast } from '../../ui/feedback'
+import { t } from '../../i18n'
 
 function currentBuild(): BuildState {
   const s = useBuildStore.getState()
@@ -43,7 +45,7 @@ export function Header() {
       setTimeout(() => setShared(false), 1800)
     } catch {
       // clipboard blocked — fall back to a prompt
-      window.prompt('Copy your shareable build link:', url)
+      void openDialog({ title: t('copyLinkPrompt'), value: url, confirmLabel: t('close') })
     }
   }
 
@@ -56,7 +58,7 @@ export function Header() {
       const { exportStlBundle } = await import('../../export/export-stl-bundle')
       await exportStlBundle(currentBuild(), (p) => setBundle({ done: p.done, total: p.total }))
     } catch (err) {
-      window.alert(err instanceof Error ? err.message : 'Could not build the STL archive.')
+      toast(err instanceof Error ? err.message : 'Could not build the STL archive', 'negative', 5000)
     } finally {
       setBundle(null)
     }
@@ -70,7 +72,7 @@ export function Header() {
       const { exportXlsx } = await import('../../export/export-xlsx')
       await exportXlsx(currentBuild())
     } catch (err) {
-      window.alert(err instanceof Error ? err.message : 'Could not build the XLSX file.')
+      toast(err instanceof Error ? err.message : 'Could not build the XLSX file', 'negative', 5000)
     } finally {
       setXlsxBusy(false)
     }

@@ -1,0 +1,17 @@
+/* Graphite ramp (unslop tokens). RGB triplets so Tailwind can add alpha. */
+:root {
+  --surface-0: 15 15 16; /* deepest: rails, top bar */
+  --surface-1: 20 20 21; /* page */
+  --surface-2: 25 25 27; /* card */
+  --surface-3: 35 35 37; /* raised: active row, input */
+  --fg: 237 237 237;
+  --fg-secondary: 161 161 166;
+  --fg-muted: 133 133 139;
+  --line: 237 237 237; /* use at 8% */
+  --accent: 79 156 249; /* Lab Rax hero-edge blue */
+  --accent-fg: 10 14 20;
+  --positive: 76 195 138;
+  --warning: 229 178 76;
+  --negative: 229 72 77;
+  color-scheme: dark;
+}

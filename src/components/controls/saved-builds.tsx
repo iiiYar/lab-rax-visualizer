@@ -14,6 +14,8 @@ import {
   type SyncMode,
 } from '../../domain/saved-builds'
 import { buildShareUrl } from '../../share/url-state'
+import { openDialog } from '../../ui/feedback'
+import { t } from '../../i18n'
 
 
 function currentBuild(): BuildState {
@@ -99,7 +101,7 @@ export function SavedBuilds() {
       await navigator.clipboard.writeText(url)
       showFlash(`Link copied for "${b.name}"`)
     } catch {
-      window.prompt('Copy this rack link:', url)
+      void openDialog({ title: t('copyLinkPrompt'), value: url, confirmLabel: t('close') })
     }
   }
 

@@ -1,4 +1,6 @@
 import { create } from 'zustand'
+import { t } from '../i18n'
+import { openDialog } from '../ui/feedback'
 import { persist } from 'zustand/middleware'
 import type {
   BuildState,
@@ -259,11 +261,11 @@ export const useBuildStore = create<BuildStore>()(
  * On first load, a `?b=` share param wins over persisted localStorage state.
  * Called once from main.tsx after the store is created/rehydrated.
  */
-export function hydrateFromShareParam(): void {
+export async function hydrateFromShareParam(): Promise<void> {
   const param = readShareParam()
   if (!param) return
   const decoded = decodeBuild(param)
-  if (decoded && confirmReplace(decoded)) useBuildStore.getState().loadBuild(decoded)
+  if (decoded && (await confirmReplace(decoded))) useBuildStore.getState().loadBuild(decoded)
   // strip the param so a later refresh uses persisted state / share is intentional
   const url = new URL(window.location.href)
   url.searchParams.delete('b')
@@ -285,11 +287,13 @@ function comparable(state: BuildState): string {
 }
 
 /** Asks first when the link would replace a rack the user has changed. */
-function confirmReplace(shared: BuildState): boolean {
+async function confirmReplace(shared: BuildState): Promise<boolean> {
   const current = comparable(useBuildStore.getState())
   if (current === comparable(makeDefaultBuild()) || current === comparable(shared)) return true
-  return window.confirm(
-    'Open the shared rack? It replaces the rack you are working on.\n\n' +
-      'Choose Cancel to keep your rack. You can save it under Saved racks, then open the link again.',
-  )
+  return openDialog({
+    title: t('shareReplaceTitle'),
+    body: t('shareReplaceBody'),
+    confirmLabel: t('shareReplaceConfirm'),
+    cancelLabel: t('cancel'),
+  })
 }
