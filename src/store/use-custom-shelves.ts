@@ -24,7 +24,7 @@ export interface NewShelfPayload {
 
 /** Fields `PATCH /api/shelves/<id>` accepts. */
 export type ShelfEdit = Partial<
-  Pick<CustomShelf, 'label' | 'u' | 'depthMm' | 'rotX' | 'rotY' | 'rotZ' | 'sourceUrl'>
+  Pick<CustomShelf, 'label' | 'u' | 'depthMm' | 'sizeMm' | 'rotX' | 'rotY' | 'rotZ' | 'sourceUrl'>
 >
 
 interface CustomShelvesState {

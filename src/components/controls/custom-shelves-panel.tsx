@@ -35,11 +35,33 @@ function nextRotation(r: ShelfRotation): ShelfRotation {
   return ROTATIONS[(ROTATIONS.indexOf(r) + 1) % ROTATIONS.length]
 }
 
-function rotatedPatch(shelf: CustomShelf, axis: Axis): ShelfEdit {
-  const next = nextRotation(shelf[axis])
-  if (axis === 'rotX') return { rotX: next }
-  if (axis === 'rotY') return { rotY: next }
-  return { rotZ: next }
+/** Loads the file the catalog measures on: the viewer STL when there is one. */
+async function loadMeasuredGeometry(shelf: CustomShelf): Promise<THREE.BufferGeometry> {
+  const file = shelf.viewFile ?? shelf.file
+  const res = await fetch(`/api/shelves/files/${encodeURIComponent(file)}`)
+  if (!res.ok) throw new Error(`Could not load ${file} to re-measure it (HTTP ${res.status}).`)
+  const data = await res.arrayBuffer()
+  const geo = file.toLowerCase().endsWith('.3mf')
+    ? firstMeshGeometry(new ThreeMFLoader().parse(data))
+    : new STLLoader().parse(data)
+  if (!geo) throw new Error(`${file} has no mesh to measure.`)
+  return geo
+}
+
+/**
+ * A turn changes which side faces the rails, so size, depth and U are measured
+ * again on the turned mesh, the same way the upload form measures them.
+ * Without this, collision checks would keep the old depth.
+ */
+async function rotatedPatch(shelf: CustomShelf, axis: Axis): Promise<ShelfEdit> {
+  const rot: Rotation = { rotX: shelf.rotX, rotY: shelf.rotY, rotZ: shelf.rotZ, [axis]: nextRotation(shelf[axis]) }
+  const size = bake(await loadMeasuredGeometry(shelf), rot)
+  return {
+    ...rot,
+    u: suggestU(size.y),
+    depthMm: round2(size.z),
+    sizeMm: [round2(size.x), round2(size.y), round2(size.z)],
+  }
 }
 
 /** Bakes a model the way the viewer does (Z-up to Y-up, then the chosen turns). */
@@ -189,7 +211,7 @@ function ShelfRow({ shelf }: { shelf: CustomShelf }) {
             type="button"
             className={BUTTON}
             title={`Turn ${axis.slice(3)} by 90°`}
-            onClick={() => run(() => update(shelf.id, rotatedPatch(shelf, axis)))}
+            onClick={() => run(async () => update(shelf.id, await rotatedPatch(shelf, axis)))}
           >
             {axis.slice(3)}+90
           </button>

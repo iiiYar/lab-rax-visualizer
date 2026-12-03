@@ -10,6 +10,8 @@ services:
     environment:
       - DATA_DIR=/data
       - PORT=5173
+      # Owner shelf uploads. Set it in .env next to this file; empty = uploads off.
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
     restart: unless-stopped
 
 volumes:

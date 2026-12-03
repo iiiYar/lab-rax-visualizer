@@ -18,7 +18,9 @@ export default defineConfig({
     proxy: {
       '/api': {
         target: 'http://127.0.0.1:8787',
-        changeOrigin: true,
+        // Keep the browser's Host header: the API refuses writes whose Origin
+        // does not match Host.
+        changeOrigin: false,
       },
     },
   },

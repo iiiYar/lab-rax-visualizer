@@ -12,17 +12,16 @@ import type {
   ShelfSide,
   ShelfType,
 } from '../domain/types'
-import { PALETTE_SIZE, isCustomShelfType } from '../domain/types'
+import { isCustomShelfType } from '../domain/types'
 import {
   MAX_U,
   MIN_U,
-  PART_TYPES,
   shelfDeviceSlots,
   shelfTypeDepth,
   shelfTypeU,
 } from '../domain/constants'
-import { DEFAULT_PALETTE, makeAllVisible, makeDefaultBuild } from '../domain/defaults'
-import { defaultSegments, normalizeSegments } from '../domain/segments'
+import { makeAllVisible, makeDefaultBuild } from '../domain/defaults'
+import { normalizeSegments } from '../domain/segments'
 import {
   clampShelvesToRack,
   findFirstGap,
@@ -34,6 +33,7 @@ import {
   withShelfSide,
 } from '../domain/shelves'
 import { decodeBuild, readShareParam } from '../share/url-state'
+import { sanitizeBuildState } from '../domain/build-sanitize'
 
 interface BuildActions {
   setRackU: (u: number) => void
@@ -75,20 +75,6 @@ const clampU = (u: number) => Math.max(MIN_U, Math.min(MAX_U, Math.round(u)))
  * a PartStyle field existed (e.g. `material`) gains the current default for
  * that field instead of coming back with it undefined.
  */
-function mergeParts(
-  base: Record<PartType, PartStyle>,
-  incoming: unknown,
-): Record<PartType, PartStyle> {
-  const out = { ...base }
-  if (incoming && typeof incoming === 'object') {
-    for (const part of PART_TYPES) {
-      const inc = (incoming as Record<string, Partial<PartStyle>>)[part]
-      if (inc && typeof inc === 'object') out[part] = { ...base[part], ...inc }
-    }
-  }
-  return out
-}
-
 export const useBuildStore = create<BuildStore>()(
   persist(
     (set) => ({
@@ -237,19 +223,7 @@ export const useBuildStore = create<BuildStore>()(
       removeShelf: (id) =>
         set((s) => ({ shelves: s.shelves.filter((sh) => sh.id !== id) })),
 
-      loadBuild: (state) =>
-        set(() => ({
-          rackU: clampU(state.rackU),
-          segments: normalizeSegments(clampU(state.rackU), state.segments),
-          joinerModel: state.joinerModel === 'long' ? 'long' : 'short',
-          parts: state.parts,
-          toggles: state.toggles,
-          shelves: clampShelvesToRack(state.shelves, clampU(state.rackU)),
-          palette:
-            Array.isArray(state.palette) && state.palette.length === PALETTE_SIZE
-              ? state.palette
-              : [...DEFAULT_PALETTE],
-        })),
+      loadBuild: (state) => set(() => sanitizeBuildState(state)),
 
       reset: () => set(() => ({ ...makeDefaultBuild(), selectedPartId: null, visibility: makeAllVisible() })),
 
@@ -276,30 +250,7 @@ export const useBuildStore = create<BuildStore>()(
       // (e.g. widthRails) existed would come back missing that key entirely,
       // crashing anything that reads it. Merge those two per-key against
       // fresh defaults instead so old saves gain new keys automatically.
-      merge: (persisted, current) => {
-        const p = (persisted ?? {}) as Partial<BuildState>
-        // Shelves saved before `startU` existed would come back with it
-        // `undefined`, and undefined arithmetic (`undefined + i`) produces
-        // NaN mesh positions — which can blank the entire Three.js scene,
-        // not just the shelves. Discard the whole saved shelf list rather
-        // than trust a partially-shaped one; same as the share-URL decoder.
-        const shelvesValid =
-          Array.isArray(p.shelves) &&
-          p.shelves.every((s) => s && typeof s.startU === 'number' && s.startU >= 0)
-        const rackU = clampU(p.rackU ?? current.rackU)
-        return {
-          ...current,
-          ...p,
-          // Saved before a split was selectable -> standard stacking.
-          segments: normalizeSegments(rackU, p.segments ?? defaultSegments(rackU)),
-          joinerModel: p.joinerModel === 'long' ? 'long' : 'short',
-          parts: mergeParts(current.parts, p.parts),
-          toggles: { ...current.toggles, ...p.toggles },
-          // Also backfills `shelfType` on shelves saved before that field
-          // existed, and drops any that no longer fit a fixed-size part.
-          shelves: shelvesValid ? clampShelvesToRack(p.shelves!, rackU) : current.shelves,
-        }
-      },
+      merge: (persisted, current) => ({ ...current, ...sanitizeBuildState(persisted) }),
     },
   ),
 )
@@ -312,11 +263,33 @@ export function hydrateFromShareParam(): void {
   const param = readShareParam()
   if (!param) return
   const decoded = decodeBuild(param)
-  if (decoded) {
-    useBuildStore.getState().loadBuild(decoded)
-    // strip the param so a later refresh uses persisted state / share is intentional
-    const url = new URL(window.location.href)
-    url.searchParams.delete('b')
-    window.history.replaceState({}, '', url.toString())
-  }
+  if (decoded && confirmReplace(decoded)) useBuildStore.getState().loadBuild(decoded)
+  // strip the param so a later refresh uses persisted state / share is intentional
+  const url = new URL(window.location.href)
+  url.searchParams.delete('b')
+  window.history.replaceState({}, '', url.toString())
+}
+
+/** Shelf ids are internal and get renumbered, so they don't count as a change. */
+function comparable(state: BuildState): string {
+  const { rackU, segments, joinerModel, parts, toggles, shelves, palette } = state
+  return JSON.stringify({
+    rackU,
+    segments,
+    joinerModel,
+    parts,
+    toggles,
+    shelves: shelves.map((s) => ({ ...s, id: '' })),
+    palette,
+  })
+}
+
+/** Asks first when the link would replace a rack the user has changed. */
+function confirmReplace(shared: BuildState): boolean {
+  const current = comparable(useBuildStore.getState())
+  if (current === comparable(makeDefaultBuild()) || current === comparable(shared)) return true
+  return window.confirm(
+    'Open the shared rack? It replaces the rack you are working on.\n\n' +
+      'Choose Cancel to keep your rack. You can save it under Saved racks, then open the link again.',
+  )
 }

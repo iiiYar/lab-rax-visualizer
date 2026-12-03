@@ -1,12 +1,12 @@
 import type { BuildState } from './types'
-import { clampShelvesToRack } from './shelves'
-import { MAX_U, MIN_U } from './constants'
-import { makeDefaultBuild } from './defaults'
-import { normalizeSegments } from './segments'
+import { sanitizeBuildState } from './build-sanitize'
+import { mergeBuilds } from '../../server/builds-merge.mjs'
 
 const STORAGE_KEY = 'lab-rax-saved-builds'
 const DIRTY_KEY = 'lab-rax-saved-builds-dirty'
 const SYNCED_KEY = 'lab-rax-saved-builds-synced'
+/** `{ id: deletedAt }` for deletes the server has not confirmed yet. */
+const DELETED_KEY = 'lab-rax-saved-builds-deleted'
 
 /**
  * Relative to the page, so it works both at the site root and under a
@@ -20,6 +20,8 @@ export interface SavedBuild {
   name: string
   state: BuildState
   savedAt: number
+  /** Last rename; the merge keeps whichever copy changed last. */
+  updatedAt?: number
 }
 
 export type SyncMode = 'server' | 'local'
@@ -28,8 +30,6 @@ function newId(): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID()
   return 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
 }
-
-const clampU = (u: number) => Math.max(MIN_U, Math.min(MAX_U, Math.round(u)))
 
 /** Validate and normalise whatever came from localStorage or the API. */
 function parseBuildList(parsed: unknown): SavedBuild[] {
@@ -45,20 +45,12 @@ function parseBuildList(parsed: unknown): SavedBuild[] {
     const b = item as Partial<SavedBuild>
     if (typeof b.id !== 'string' || typeof b.name !== 'string') continue
     if (!b.state || typeof b.state !== 'object') continue
-    const s = b.state as Partial<BuildState>
-    const rackU = clampU(typeof s.rackU === 'number' ? s.rackU : 6)
-    const base = makeDefaultBuild()
-    const segments = normalizeSegments(rackU, s.segments)
-    const joinerModel = s.joinerModel === 'long' ? 'long' : 'short'
-    const parts = { ...base.parts, ...(s.parts && typeof s.parts === 'object' ? s.parts : {}) }
-    const toggles = { ...base.toggles, ...(s.toggles && typeof s.toggles === 'object' ? s.toggles : {}) }
-    const shelves = Array.isArray(s.shelves) ? clampShelvesToRack(s.shelves as BuildState['shelves'], rackU) : base.shelves
-    const palette = Array.isArray(s.palette) && s.palette.length === 6 ? (s.palette as string[]) : base.palette
     out.push({
       id: b.id,
       name: b.name,
-      state: { rackU, segments, joinerModel, parts, toggles, shelves, palette },
+      state: sanitizeBuildState(b.state),
       savedAt: typeof b.savedAt === 'number' ? b.savedAt : Date.now(),
+      ...(typeof b.updatedAt === 'number' ? { updatedAt: b.updatedAt } : {}),
     })
   }
   return out
@@ -83,6 +75,24 @@ function writeAll(list: SavedBuild[]): void {
 }
 
 /* ------------------------------------------------------- server sync ---- */
+
+function readDeleted(): Record<string, number> {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(DELETED_KEY) ?? '{}') as unknown
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, number>) : {}
+  } catch {
+    return {}
+  }
+}
+
+function writeDeleted(map: Record<string, number>): void {
+  try {
+    if (Object.keys(map).length === 0) localStorage.removeItem(DELETED_KEY)
+    else localStorage.setItem(DELETED_KEY, JSON.stringify(map))
+  } catch {
+    /* ignore */
+  }
+}
 
 function markDirty(): void {
   try {
@@ -124,16 +134,27 @@ function hasSynced(): boolean {
   }
 }
 
-/** POST the whole local list to the JSON store. False when offline/static. */
+/**
+ * Sends the local list and pending deletes; the server merges them with what
+ * other devices sent and answers the merged list. False when offline/static.
+ */
 async function pushAll(): Promise<boolean> {
   try {
+    const sentDeleted = readDeleted()
     const res = await fetch(API_URL, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(readAll()),
+      body: JSON.stringify({ builds: readAll(), deleted: sentDeleted }),
     })
     if (!res.ok) return false
-    clearDirty()
+    const remote = parseBuildList(await res.json())
+    // Deletes the server now knows about need not be sent again.
+    const pending = readDeleted()
+    for (const [id, ts] of Object.entries(sentDeleted)) if (pending[id] === ts) delete pending[id]
+    writeDeleted(pending)
+    // Keep anything changed locally while the request was in flight.
+    writeAll(mergeBuilds({ builds: remote }, readAll(), pending).builds)
+    if (!pushTimer) clearDirty()
     markSynced()
     return true
   } catch {
@@ -156,7 +177,7 @@ function commit(list: SavedBuild[]): void {
 
 /**
  * Reconcile local storage with the server:
- * - unsynced local edits are pushed first;
+ * - unsynced local edits are pushed first and merged with the server's list;
  * - otherwise the server list wins, so deletes made on another device stick;
  * - on the very first run the local list is uploaded.
  * Returns 'local' when no API is reachable (static hosting or offline), in
@@ -211,11 +232,12 @@ export function renameSavedBuild(id: string, name: string): void {
   const list = readAll()
   const idx = list.findIndex((b) => b.id === id)
   if (idx < 0) return
-  list[idx] = { ...list[idx], name: name.trim() || list[idx].name }
+  list[idx] = { ...list[idx], name: name.trim() || list[idx].name, updatedAt: Date.now() }
   commit(list)
 }
 
 export function deleteSavedBuild(id: string): void {
+  writeDeleted({ ...readDeleted(), [id]: Date.now() })
   commit(readAll().filter((b) => b.id !== id))
 }
 

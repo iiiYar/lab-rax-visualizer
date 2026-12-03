@@ -62,9 +62,18 @@ export function Header() {
     }
   }
 
+  const [xlsxBusy, setXlsxBusy] = useState(false)
   const onXlsx = async () => {
-    const { exportXlsx } = await import('../../export/export-xlsx')
-    await exportXlsx(currentBuild())
+    if (xlsxBusy) return
+    setXlsxBusy(true)
+    try {
+      const { exportXlsx } = await import('../../export/export-xlsx')
+      await exportXlsx(currentBuild())
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : 'Could not build the XLSX file.')
+    } finally {
+      setXlsxBusy(false)
+    }
   }
 
   const bundleLabel = bundle
@@ -135,9 +144,10 @@ export function Header() {
         </button>
         <button
           onClick={onXlsx}
-          className="rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-black hover:brightness-110 pointer-coarse:py-2.5"
+          disabled={xlsxBusy}
+          className="rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-black hover:brightness-110 disabled:opacity-60 pointer-coarse:py-2.5"
         >
-          Export XLSX
+          {xlsxBusy ? 'Building…' : 'Export XLSX'}
         </button>
       </div>
 

@@ -8,9 +8,11 @@ the actual Lab Rax STL/3MF part files — update in the viewport. The build
 can be exported as a checkable parts list (CSV or XLSX), downloaded as a
 ready-to-slice ZIP of every printable file, and shared via URL.
 
-There is no backend, no database, no login, and no build-time secrets. It is
-a fully static single-page app — all state lives in the browser
-(`localStorage`) or is encoded into the page URL.
+The app runs on its own as a static single-page app: the build lives in the
+browser (`localStorage`) or in the page URL. When it is served by the small
+Node server in `server/index.mjs` (the Docker image), saved racks also sync
+across devices and the owner can upload extra shelf models. There is no
+database and no build-time secret.
 
 ## Tech stack
 
@@ -25,8 +27,8 @@ a fully static single-page app — all state lives in the browser
 | Spreadsheet export  | `exceljs` — real hyperlinks and a one-click ☐/☑ dropdown per row |
 | ZIP packaging       | `jszip` (loaded on demand)                            |
 
-No router, no server framework, no test runner is configured. `npm run build`
-produces a static `dist/` folder deployable to any static host.
+No router and no server framework. Tests run with Vitest (`npm test`).
+`npm run build` produces a static `dist/` folder deployable to any static host.
 
 ## How the app is organized
 
@@ -183,8 +185,9 @@ are tracked separately from the printed shelf:
   `BuildState` to compact JSON, base64url-encodes it, and puts it in a `?b=`
   query param, then copies the full URL to the clipboard.
 - On load, `main.tsx` calls `hydrateFromShareParam()` *before* React mounts.
-  If a `?b=` param is present and decodes successfully, it overrides
-  whatever was in `localStorage` for that session, then strips the param
+  If a `?b=` param is present and decodes successfully, it replaces the
+  persisted build (asking first when that build has been changed from the
+  default and differs from the shared one), then strips the param
   from the URL (so a later plain reload falls back to the persisted build,
   not the shared one).
 - `decodeBuild()` is defensive: it validates shape field-by-field and falls
@@ -197,7 +200,11 @@ are tracked separately from the printed shelf:
 - When the app is served by `server/index.mjs` (the Docker image), the same
   module syncs that list to `GET/PUT /api/builds`. The server keeps it in
   `saved-builds.json` inside the `/data` volume, so saves are shared by every
-  device that opens this instance and survive container rebuilds. If the API
+  device that opens this instance and survive container rebuilds. Each
+  upload is merged with the stored list (newest copy of each rack wins,
+  deletes travel as tombstones; see `server/builds-merge.mjs`), so two
+  devices saving at once keep both changes. The API accepts writes only from
+  its own origin with a JSON body. If the API
   is absent (static hosting) or offline, the module silently stays local-only;
   the sidebar shows whether it is in "server" or "local" mode.
 
@@ -448,7 +455,6 @@ three different files.
 - Ad/support panel links (`ad-panel.tsx`) are placeholders pointing at the
   generic Buy Me a Coffee / Patreon homepages — replace with real account
   links before shipping.
-- No automated tests exist yet (no test runner is configured).
 
 ## Local development
 
@@ -520,6 +526,10 @@ mounts the `rax-data` named volume at `/data`:
 docker compose up -d --build
 # open http://<host-ip>:5173 from any device on the same network
 ```
+
+Owner shelf uploads need `ADMIN_PASSWORD`. Put it in a `.env` file next to
+`docker-compose.yml` (`ADMIN_PASSWORD=...`, mode 0600); compose passes it to
+the container. Without it uploads stay off (the API answers 503).
 
 - Saved racks are written to `/data/saved-builds.json` inside the volume, so
   they survive `docker compose down`, image rebuilds and host reboots.

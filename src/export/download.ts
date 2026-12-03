@@ -7,5 +7,7 @@ export function download(blob: Blob, filename: string): void {
   document.body.appendChild(a)
   a.click()
   a.remove()
-  URL.revokeObjectURL(url)
+  // Revoking in the same tick can cancel the download in Safari and on slow
+  // machines; the browser has started reading the blob by the next minute.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }

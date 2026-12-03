@@ -7,7 +7,8 @@
  *
  *   GET  /api/health   -> { ok, builds }
  *   GET  /api/builds   -> { version, updatedAt, builds: [...] }
- *   PUT  /api/builds   -> replace the list (body: array or { builds })
+ *   PUT  /api/builds   -> merge a client's list (body: { builds, deleted })
+ *                         and answer the merged list; see builds-merge.mjs
  *
  * Owner-uploaded shelf models (custom shelves). Reads are public; every write
  * needs the header `x-admin-password` matching ADMIN_PASSWORD, and every write
@@ -17,11 +18,16 @@
  *   GET    /api/shelves/files/<file>    -> the STL/3MF bytes
  *   POST   /api/admin/check             -> { ok: true } or 401
  *   POST   /api/shelves                 -> add a shelf (JSON, base64 file) -> 201
- *   PATCH  /api/shelves/<id>            -> change label/u/depth/rotation/source
+ *   PATCH  /api/shelves/<id>            -> change label/u/depth/size/rotation/source
  *   DELETE /api/shelves/<id>            -> remove the entry and its file
  *
  * Shelf data lives in DATA_DIR/shelves.json (catalog) and DATA_DIR/shelves/
  * (files).
+ *
+ * Every write must be same-origin JSON: a request whose Origin is another
+ * site gets 403, and a non-empty body that is not `application/json` gets
+ * 415. Together they stop a page on another site from posting to this server
+ * in the background.
  *
  * It also serves the built SPA from ./dist, so one container is enough.
  * No dependencies: node:http + node:fs + node:crypto only.
@@ -31,6 +37,7 @@ import { createServer } from 'node:http'
 import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, extname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { mergeBuilds, sanitizeDeleted } from './builds-merge.mjs'
 
 const ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)), '..')
 const DIST = join(ROOT, 'dist')
@@ -81,17 +88,17 @@ async function readStore() {
       : Array.isArray(parsed?.builds)
         ? parsed.builds
         : []
-    return { version: 1, updatedAt: parsed?.updatedAt ?? null, builds }
+    return { version: 1, updatedAt: parsed?.updatedAt ?? null, builds, deleted: sanitizeDeleted(parsed?.deleted) }
   } catch {
-    return { version: 1, updatedAt: null, builds: [] }
+    return { version: 1, updatedAt: null, builds: [], deleted: {} }
   }
 }
 
 /** Atomic write: temp file + rename, so a crash never leaves half a JSON. */
-async function writeStore(builds) {
+async function writeStore(builds, deleted) {
   await mkdir(DATA_DIR, { recursive: true })
   const payload = JSON.stringify(
-    { version: 1, updatedAt: new Date().toISOString(), builds },
+    { version: 1, updatedAt: new Date().toISOString(), builds, deleted },
     null,
     2,
   )
@@ -117,6 +124,36 @@ function sanitizeBuilds(value) {
 }
 
 /* ------------------------------------------------------------------- http */
+
+const WRITE_METHODS = new Set(['PUT', 'POST', 'PATCH', 'DELETE'])
+
+/** True when the request has no Origin (curl, same-origin GET) or its Origin
+ * names this host. */
+function sameOrigin(req) {
+  const origin = req.headers.origin
+  if (!origin) return true
+  try {
+    return new URL(origin).host === req.headers.host
+  } catch {
+    return false
+  }
+}
+
+function hasBody(req) {
+  return Number(req.headers['content-length'] ?? 0) > 0 || req.headers['transfer-encoding'] !== undefined
+}
+
+function isJsonRequest(req) {
+  return /^application\/json\b/i.test(req.headers['content-type'] ?? '')
+}
+
+// Saved-build read-modify-write runs one request at a time.
+let buildsQueue = Promise.resolve()
+function withBuildsLock(fn) {
+  const run = buildsQueue.then(fn, fn)
+  buildsQueue = run.catch(() => {})
+  return run
+}
 
 function sendJson(res, status, body) {
   const text = JSON.stringify(body)
@@ -162,7 +199,7 @@ const SHELF_FIELDS = {
   sourceUrl: (v) => (v === '' || isHttpUrl(v) ? v : null),
 }
 
-const SHELF_EDITABLE = ['label', 'u', 'depthMm', 'rotX', 'rotY', 'rotZ', 'sourceUrl']
+const SHELF_EDITABLE = ['label', 'u', 'depthMm', 'sizeMm', 'rotX', 'rotY', 'rotZ', 'sourceUrl']
 
 /** Original upload name: a bare file name ending .stl or .3mf. */
 function checkOriginalName(v) {
@@ -173,8 +210,8 @@ function checkOriginalName(v) {
   return ext === 'stl' || ext === '3mf' ? name : null
 }
 
-/** Reads a JSON body up to `limit` bytes. Unlike readBody, it does not destroy
- * the socket when the limit is hit, so the caller can still answer 413. */
+/** Reads a JSON body up to `limit` bytes. It does not destroy the socket when
+ * the limit is hit, so the caller can still answer 413. */
 function readLimitedBody(req, limit) {
   return new Promise((resolveBody, reject) => {
     let size = 0
@@ -402,7 +439,14 @@ async function handleShelves(req, res, pathname) {
     }
 
     if (req.method === 'PATCH') {
-      const body = parseJsonObject(await readBody(req))
+      let raw
+      try {
+        raw = await readLimitedBody(req, MAX_BODY)
+      } catch (err) {
+        sendJson(res, err.status === 413 ? 413 : 400, { error: err.status === 413 ? 'body too large' : 'bad body' })
+        return true
+      }
+      const body = parseJsonObject(raw)
       if (!body) {
         sendJson(res, 400, { error: 'expected a JSON object' })
         return true
@@ -455,24 +499,6 @@ async function handleShelves(req, res, pathname) {
   return false
 }
 
-function readBody(req) {
-  return new Promise((resolveBody, reject) => {
-    let size = 0
-    const chunks = []
-    req.on('data', (chunk) => {
-      size += chunk.length
-      if (size > MAX_BODY) {
-        reject(new Error('body too large'))
-        req.destroy()
-        return
-      }
-      chunks.push(chunk)
-    })
-    req.on('end', () => resolveBody(Buffer.concat(chunks).toString('utf8')))
-    req.on('error', reject)
-  })
-}
-
 async function serveStatic(req, res) {
   let pathname
   try {
@@ -520,10 +546,9 @@ async function serveStatic(req, res) {
 }
 
 const server = createServer(async (req, res) => {
-  // The app is same-origin in production; permissive CORS keeps local dev easy.
-  res.setHeader('Access-Control-Allow-Origin', '*')
-  res.setHeader('Access-Control-Allow-Methods', 'GET, PUT, POST, PATCH, DELETE, HEAD, OPTIONS')
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-admin-password')
+  // Same-origin only: no CORS headers, so browsers refuse cross-site reads and
+  // preflighted writes. In development Vite proxies /api, so the page and the
+  // API share an origin there too.
   res.setHeader('X-Content-Type-Options', 'nosniff')
 
   if (req.method === 'OPTIONS') {
@@ -532,6 +557,17 @@ const server = createServer(async (req, res) => {
   }
 
   const pathname = new URL(req.url, 'http://localhost').pathname
+
+  if (pathname.startsWith('/api/') && WRITE_METHODS.has(req.method)) {
+    if (!sameOrigin(req)) {
+      sendJson(res, 403, { error: 'cross-origin write refused' })
+      return
+    }
+    if (hasBody(req) && !isJsonRequest(req)) {
+      sendJson(res, 415, { error: 'expected Content-Type: application/json' })
+      return
+    }
+  }
 
   try {
     if (pathname === '/api/health' && req.method === 'GET') {
@@ -546,7 +582,13 @@ const server = createServer(async (req, res) => {
     }
 
     if (pathname === '/api/builds' && req.method === 'PUT') {
-      const raw = await readBody(req)
+      let raw
+      try {
+        raw = await readLimitedBody(req, MAX_BODY)
+      } catch (err) {
+        sendJson(res, err.status === 413 ? 413 : 400, { error: err.status === 413 ? 'body too large' : 'bad body' })
+        return
+      }
       let parsed
       try {
         parsed = JSON.parse(raw)
@@ -554,15 +596,20 @@ const server = createServer(async (req, res) => {
         sendJson(res, 400, { error: 'invalid JSON' })
         return
       }
-      const builds = sanitizeBuilds(parsed)
-      if (!builds) {
+      const incoming = sanitizeBuilds(parsed)
+      if (!incoming) {
         sendJson(res, 400, { error: 'expected an array of builds' })
         return
       }
-      // Newest first, so every client sees the same order.
-      builds.sort((a, b) => (b.savedAt ?? 0) - (a.savedAt ?? 0))
-      await writeStore(builds)
-      sendJson(res, 200, { ok: true, count: builds.length })
+      // A bare array (older clients) only adds and updates; deletes need the
+      // `deleted` map, so an old tab can never empty the store.
+      const deleted = Array.isArray(parsed) ? {} : sanitizeDeleted(parsed.deleted)
+      const merged = await withBuildsLock(async () => {
+        const next = mergeBuilds(await readStore(), incoming, deleted)
+        await writeStore(next.builds, next.deleted)
+        return next
+      })
+      sendJson(res, 200, { ok: true, count: merged.builds.length, builds: merged.builds })
       return
     }
 
