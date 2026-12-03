@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { ChevronDown, ChevronRight } from 'lucide-react'
 
 interface Props {
   title: string
@@ -21,30 +22,24 @@ export function CollapsibleSection({ title, action, collapsible, children, open:
 
   return (
     <section>
-      <div className="mb-1.5 flex items-center justify-between px-1">
+      <div className="mb-2 flex min-h-8 items-center justify-between gap-2">
         {collapsible ? (
           <button
             type="button"
             onClick={() => setOpen(!open)}
             aria-expanded={open}
             aria-controls={bodyId}
-            className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-white/40 hover:text-white/60 pointer-coarse:py-2"
+            className="flex items-center gap-1 text-caption font-medium text-fg-secondary transition-colors hover:text-fg pointer-coarse:min-h-11"
           >
-            <svg
-              width="10"
-              height="10"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="3"
-              className={`transition-transform ${open ? 'rotate-90' : ''}`}
-            >
-              <path d="M9 6l6 6-6 6" />
-            </svg>
+            {open ? (
+              <ChevronDown size={16} strokeWidth={1.5} aria-hidden />
+            ) : (
+              <ChevronRight size={16} strokeWidth={1.5} aria-hidden className="icon-directional" />
+            )}
             {title}
           </button>
         ) : (
-          <h2 className="text-[11px] font-semibold uppercase tracking-wider text-white/40">{title}</h2>
+          <h3 className="text-caption font-medium text-fg-secondary">{title}</h3>
         )}
         {action}
       </div>

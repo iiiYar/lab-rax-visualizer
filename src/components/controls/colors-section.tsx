@@ -7,7 +7,7 @@ export function ColorsSection() {
   const setPaletteColor = useBuildStore((s) => s.setPaletteColor)
 
   return (
-    <div className="flex justify-around rounded-lg border border-white/5 bg-black/20 p-3">
+    <div className="flex justify-around rounded-card border border-line/10 bg-surface-2 p-3">
       {palette.map((color, i) => (
         <ColorPicker
           key={i}

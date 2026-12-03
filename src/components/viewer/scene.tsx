@@ -1,6 +1,6 @@
 import { Suspense } from 'react'
 import { Canvas } from '@react-three/fiber'
-import { Bounds, Environment, Grid, OrbitControls } from '@react-three/drei'
+import { Bounds, Environment, Grid, Lightformer, OrbitControls } from '@react-three/drei'
 import { RackReal } from './rack-real'
 import { useBuildStore } from '../../store/use-build-store'
 import { SCALE } from '../../domain/constants'
@@ -29,8 +29,8 @@ export function Scene() {
       camera={{ position: [3.2, 2.4, 3.6], fov: 45 }}
       onPointerMissed={() => selectPart(null)}
     >
-      <color attach="background" args={['#0f1218']} />
-      <hemisphereLight intensity={0.5} groundColor="#0b0d12" />
+      <color attach="background" args={['#141415']} />
+      <hemisphereLight intensity={0.5} groundColor="#0f0f10" />
       <directionalLight
         position={[4, 6, 4]}
         intensity={2}
@@ -44,16 +44,22 @@ export function Scene() {
         <Bounds fit clip observe margin={1.8} key={rackU}>
           <RackReal />
         </Bounds>
-        <Environment preset="city" />
       </Suspense>
+      {/* Built from local light panels: the "city" preset fetched an HDR from a
+          CDN, so on a LAN without internet the rack never left the fallback. */}
+      <Environment resolution={256}>
+        <Lightformer intensity={2} position={[0, 4, 3]} scale={[8, 3, 1]} />
+        <Lightformer intensity={1} position={[-5, 1, -1]} rotation-y={Math.PI / 2} scale={[6, 2, 1]} />
+        <Lightformer intensity={1} position={[5, 1, 1]} rotation-y={-Math.PI / 2} scale={[6, 2, 1]} />
+      </Environment>
 
       <Grid
         args={[20, 20]}
         position={[0, groundY, 0]}
         cellSize={0.25}
-        cellColor="#252b35"
+        cellColor="#232325"
         sectionSize={1}
-        sectionColor="#333b48"
+        sectionColor="#323236"
         fadeDistance={22}
         infiniteGrid
       />

@@ -72,3 +72,10 @@ body {
     animation-duration: 0.01ms !important;
   }
 }
+
+.scrollbar-none {
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}

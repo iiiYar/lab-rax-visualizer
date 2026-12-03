@@ -95,12 +95,12 @@ export function ColorPicker({ color, onChange, title, align = 'right' }: Props) 
         createPortal(
           <div
             ref={popoverRef}
-            className="fixed z-[200] rounded-lg bg-panelraised p-3 shadow-xl ring-1 ring-black/40"
+            className="fixed z-[200] rounded-card bg-panelraised p-3 shadow-xl ring-1 ring-black/40"
             style={{ top: pos.top, left: pos.left }}
           >
             <HexColorPicker color={color} onChange={onChange} />
-            <div className="mt-2 flex items-center rounded bg-black/40 px-2 py-1 text-xs uppercase tracking-wide text-white">
-              <span className="text-white/40">#</span>
+            <div className="mt-2 flex items-center rounded bg-surface-3 px-2 py-1 text-caption uppercase tracking-wide text-fg">
+              <span className="text-fg-muted">#</span>
               <input
                 className="w-full bg-transparent outline-none"
                 value={color.replace(/^#/, '')}

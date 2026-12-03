@@ -89,8 +89,8 @@ function toBase64(bytes: ArrayBuffer): string {
 }
 
 const BUTTON =
-  'rounded bg-accent/20 px-2 py-1 text-xs text-accent hover:bg-accent/30 disabled:opacity-40'
-const INPUT = 'h-7 min-w-0 rounded bg-black/40 px-1 text-xs text-white outline-none ring-1 ring-white/10'
+  'rounded bg-accent/20 px-2 py-1 text-caption text-accent hover:bg-accent/30 disabled:opacity-40'
+const INPUT = 'h-7 min-w-0 rounded bg-surface-3 px-1 text-caption text-fg outline-none ring-1 ring-line/10'
 
 /**
  * Owner shelves: visitors see only the login link; the owner gets the catalog
@@ -111,7 +111,7 @@ function OwnerLogin() {
   if (!open) {
     return (
       <div className="mt-2 text-right">
-        <button type="button" onClick={() => setOpen(true)} className="text-[11px] text-white/40 underline">
+        <button type="button" onClick={() => setOpen(true)} className="text-meta text-fg-muted underline">
           Owner login
         </button>
       </div>
@@ -145,7 +145,7 @@ function OwnerLogin() {
       <button type="submit" disabled={busy || password === ''} className={BUTTON}>
         Log in
       </button>
-      {error && <span className="text-[11px] text-red-300">{error}</span>}
+      {error && <span className="text-meta text-negative">{error}</span>}
     </form>
   )
 }
@@ -156,16 +156,16 @@ function OwnerTools() {
   const loadError = useCustomShelves((s) => s.loadError)
 
   return (
-    <div className="mt-3 space-y-2 rounded-lg border border-white/5 bg-black/20 p-3">
+    <div className="mt-3 space-y-2 rounded-card border border-line/10 bg-surface-2 p-3">
       <div className="flex items-center justify-between">
-        <span className="text-sm font-medium">Owner shelves</span>
-        <button type="button" onClick={logout} className="text-[11px] text-white/50 underline">
+        <span className="text-body font-medium">Owner shelves</span>
+        <button type="button" onClick={logout} className="text-meta text-fg-secondary underline">
           Log out
         </button>
       </div>
-      {loadError && <p className="text-[11px] text-red-300">{loadError}</p>}
+      {loadError && <p className="text-meta text-negative">{loadError}</p>}
       {shelves.length === 0 && (
-        <p className="rounded bg-black/20 p-2 text-center text-[11px] text-white/40">
+        <p className="rounded bg-surface-2 p-2 text-center text-meta text-fg-muted">
           No owner shelves yet.
         </p>
       )}
@@ -198,10 +198,10 @@ function ShelfRow({ shelf }: { shelf: CustomShelf }) {
   }
 
   return (
-    <div className="space-y-1.5 rounded bg-black/30 p-2">
+    <div className="space-y-1.5 rounded bg-surface-3 p-2">
       <div className="flex items-baseline justify-between gap-2">
-        <span className="truncate text-sm">{shelf.label}</span>
-        <span className="shrink-0 text-[10px] text-white/50">
+        <span className="truncate text-body">{shelf.label}</span>
+        <span className="shrink-0 text-meta text-fg-secondary">
           {shelf.u}U · {shelf.sizeMm.map((n) => round2(n)).join(' × ')} mm
         </span>
       </div>
@@ -228,14 +228,14 @@ function ShelfRow({ shelf }: { shelf: CustomShelf }) {
         </button>
         <button
           type="button"
-          className="rounded px-2 py-1 text-xs text-white/60 hover:bg-white/10"
+          className="rounded px-2 py-1 text-caption text-fg-secondary hover:bg-surface-3"
           onClick={() => setEditing((v) => !v)}
         >
           {editing ? 'Close' : 'Edit'}
         </button>
         <button
           type="button"
-          className="rounded px-2 py-1 text-xs text-red-300 hover:bg-red-500/20"
+          className="rounded px-2 py-1 text-caption text-negative hover:bg-negative/10"
           onClick={async () => {
             const ok = await openDialog({
               title: `Delete "${shelf.label}" from the catalog?`,
@@ -264,7 +264,7 @@ function ShelfRow({ shelf }: { shelf: CustomShelf }) {
           }}
         />
       )}
-      {error && <p className="text-[11px] text-red-300">{error}</p>}
+      {error && <p className="text-meta text-negative">{error}</p>}
     </div>
   )
 }
@@ -447,17 +447,17 @@ function AddShelfForm() {
   }
 
   return (
-    <form onSubmit={submit} className="space-y-2 border-t border-white/5 pt-2">
-      <span className="text-xs font-medium text-white/70">Add shelf</span>
+    <form onSubmit={submit} className="space-y-2 border-t border-line/10 pt-2">
+      <span className="text-caption font-medium text-fg-secondary">Add shelf</span>
       <input
         key={fileKey}
         type="file"
         accept=".stl,.3mf"
         aria-label="Shelf model file"
         onChange={onPick}
-        className="block w-full text-[11px] text-white/60"
+        className="block w-full text-meta text-fg-secondary"
       />
-      <label className="block text-[10px] text-white/50">
+      <label className="block text-meta text-fg-secondary">
         3D view (optional STL of the assembled part)
         <input
           key={`view-${fileKey}`}
@@ -465,12 +465,12 @@ function AddShelfForm() {
           accept=".stl"
           aria-label="Shelf view file"
           onChange={onPickView}
-          className="mt-0.5 block w-full text-[11px] text-white/60"
+          className="mt-0.5 block w-full text-meta text-fg-secondary"
         />
       </label>
-      {viewFile && <p className="text-[10px] text-white/40">Viewer draws {viewFile.name}; the archive ships {file?.name ?? 'the print file'}.</p>}
+      {viewFile && <p className="text-meta text-fg-muted">Viewer draws {viewFile.name}; the archive ships {file?.name ?? 'the print file'}.</p>}
       {baked && (
-        <p className="text-[10px] text-white/50">
+        <p className="text-meta text-fg-secondary">
           Size {round2(baked.x)} × {round2(baked.y)} × {round2(baked.z)} mm · depth {round2(baked.z)} mm
         </p>
       )}
@@ -484,7 +484,7 @@ function AddShelfForm() {
           className={`${INPUT} col-span-2`}
         />
         {(['rotX', 'rotY', 'rotZ'] as const).map((axis) => (
-          <label key={axis} className="flex items-center gap-1 text-[10px] text-white/50">
+          <label key={axis} className="flex items-center gap-1 text-meta text-fg-secondary">
             {axis.slice(3)}
             <select
               aria-label={`Turn ${axis.slice(3)}`}
@@ -500,7 +500,7 @@ function AddShelfForm() {
             </select>
           </label>
         ))}
-        <label className="flex items-center gap-1 text-[10px] text-white/50">
+        <label className="flex items-center gap-1 text-meta text-fg-secondary">
           U
           <select
             aria-label="New shelf U"
@@ -524,8 +524,8 @@ function AddShelfForm() {
         />
       </div>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px]" role="status">
-          {status && <span className={status.ok ? 'text-emerald-300' : 'text-red-300'}>{status.text}</span>}
+        <span className="text-meta" role="status">
+          {status && <span className={status.ok ? 'text-positive' : 'text-negative'}>{status.text}</span>}
         </span>
         <button type="submit" disabled={busy || !file || !baked} className={BUTTON}>
           {busy ? 'Uploading…' : 'Upload'}

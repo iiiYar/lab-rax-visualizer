@@ -1,3 +1,4 @@
+import { MoreHorizontal } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 
 export interface MenuItem {
@@ -10,10 +11,13 @@ export interface MenuItem {
 interface Props {
   items: MenuItem[]
   label?: string
+  /** Replaces the default three-dot trigger content. */
+  trigger?: React.ReactNode
+  triggerClassName?: string
 }
 
 /** Generic overflow-menu primitive: a trigger button opening a `role="menu"` panel. */
-export function Menu({ items, label = 'More actions' }: Props) {
+export function Menu({ items, label = 'More actions', trigger, triggerClassName }: Props) {
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
@@ -82,13 +86,12 @@ export function Menu({ items, label = 'More actions' }: Props) {
             setOpen(true)
           }
         }}
-        className="grid h-11 w-11 place-items-center rounded-md text-white/70 hover:bg-white/10"
+        className={
+          triggerClassName ??
+          'grid size-11 place-items-center rounded-control text-fg-secondary transition-colors hover:bg-surface-3 hover:text-fg'
+        }
       >
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-          <circle cx="5" cy="12" r="2" />
-          <circle cx="12" cy="12" r="2" />
-          <circle cx="19" cy="12" r="2" />
-        </svg>
+        {trigger ?? <MoreHorizontal size={18} strokeWidth={1.5} aria-hidden />}
       </button>
       {open && (
         <div
@@ -97,7 +100,7 @@ export function Menu({ items, label = 'More actions' }: Props) {
           role="menu"
           aria-label={label}
           onKeyDown={onPanelKeyDown}
-          className="absolute right-0 top-full z-50 mt-1 min-w-44 rounded-md border border-white/10 bg-panelraised p-1 shadow-xl"
+          className="absolute end-0 top-full z-50 mt-1 min-w-48 rounded-card border border-line/10 bg-surface-2 p-1 shadow-xl"
         >
           {items.map((item, i) => (
             <button
@@ -113,8 +116,8 @@ export function Menu({ items, label = 'More actions' }: Props) {
                 setOpen(false)
                 triggerRef.current?.focus()
               }}
-              className={`block w-full rounded px-3 py-2.5 text-left text-xs font-medium hover:bg-white/10 ${
-                item.emphasis ? 'text-accent' : 'text-white/80'
+              className={`block h-9 w-full rounded-control px-3 text-start text-body transition-colors hover:bg-surface-3 pointer-coarse:h-11 ${
+                item.emphasis ? 'text-accent' : 'text-fg'
               }`}
             >
               {item.label}

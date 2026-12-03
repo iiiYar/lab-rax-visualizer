@@ -159,40 +159,40 @@ export function SavedBuilds() {
             if (e.key === 'Enter') onSave()
           }}
           placeholder="Name this rack…"
-          className="h-7 min-w-0 flex-1 rounded bg-black/40 px-2 text-xs text-white outline-none ring-1 ring-white/10 placeholder:text-white/30 pointer-coarse:h-11"
+          className="h-7 min-w-0 flex-1 rounded bg-surface-3 px-2 text-caption text-fg outline-none ring-1 ring-line/10 placeholder:text-fg-muted pointer-coarse:h-11"
         />
         <button
           type="button"
           onClick={onSave}
-          className="shrink-0 rounded bg-accent/20 px-2.5 py-1 text-xs font-medium text-accent hover:bg-accent/30 pointer-coarse:py-2.5"
+          className="shrink-0 rounded bg-accent/20 px-2.5 py-1 text-caption font-medium text-accent hover:bg-accent/30 pointer-coarse:py-2.5"
         >
           Save
         </button>
       </div>
 
-      {flash && <p className="text-[10px] text-accent">{flash}</p>}
+      {flash && <p className="text-meta text-accent">{flash}</p>}
 
-      <p className="text-[10px] leading-tight text-white/35">
+      <p className="text-meta leading-tight text-fg-muted">
         {syncMode === 'server' ? (
           <>Synced to the server — saved racks open on any device using this app.</>
         ) : syncMode === 'checking' ? (
           <>Checking server sync…</>
         ) : (
           <>
-            Saved in this browser. Use <span className="text-white/55">Copy link</span> or{' '}
-            <span className="text-white/55">Export all</span> to open a rack on another device.
+            Saved in this browser. Use <span className="text-fg-secondary">Copy link</span> or{' '}
+            <span className="text-fg-secondary">Export all</span> to open a rack on another device.
           </>
         )}
       </p>
 
       {items.length === 0 ? (
-        <p className="rounded bg-black/20 p-2 text-center text-[11px] text-white/40">
+        <p className="rounded bg-surface-2 p-2 text-center text-meta text-fg-muted">
           No saved racks yet — save the current one above.
         </p>
       ) : (
         <ul className="space-y-1.5">
           {items.map((b) => (
-            <li key={b.id} className="rounded bg-black/30 p-2">
+            <li key={b.id} className="rounded bg-surface-3 p-2">
               {editingId === b.id ? (
                 <div className="flex gap-1.5">
                   <input
@@ -203,12 +203,12 @@ export function SavedBuilds() {
                       if (e.key === 'Enter') onCommitRename()
                       if (e.key === 'Escape') setEditingId(null)
                     }}
-                    className="h-7 min-w-0 flex-1 rounded bg-black/40 px-2 text-xs text-white outline-none ring-1 ring-white/10 pointer-coarse:h-11"
+                    className="h-7 min-w-0 flex-1 rounded bg-surface-3 px-2 text-caption text-fg outline-none ring-1 ring-line/10 pointer-coarse:h-11"
                   />
                   <button
                     type="button"
                     onClick={onCommitRename}
-                    className="shrink-0 rounded bg-accent/20 px-2 py-1 text-xs text-accent hover:bg-accent/30"
+                    className="shrink-0 rounded bg-accent/20 px-2 py-1 text-caption text-accent hover:bg-accent/30"
                   >
                     OK
                   </button>
@@ -217,8 +217,8 @@ export function SavedBuilds() {
                 <>
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="truncate text-xs font-medium text-white/85">{b.name}</div>
-                      <div className="text-[10px] text-white/40">
+                      <div className="truncate text-caption font-medium text-fg">{b.name}</div>
+                      <div className="text-meta text-fg-muted">
                         {b.state.rackU}U · {b.state.shelves.length} shelves ·{' '}
                         {new Date(b.savedAt).toLocaleDateString()}
                       </div>
@@ -228,28 +228,28 @@ export function SavedBuilds() {
                     <button
                       type="button"
                       onClick={() => onLoad(b)}
-                      className="rounded bg-white/5 px-2 py-0.5 text-[10px] font-medium text-white/70 hover:bg-white/10"
+                      className="rounded bg-surface-3 px-2 py-0.5 text-meta font-medium text-fg-secondary hover:bg-surface-3"
                     >
                       Load
                     </button>
                     <button
                       type="button"
                       onClick={() => void onCopyLink(b)}
-                      className="rounded bg-accent/15 px-2 py-0.5 text-[10px] font-medium text-accent hover:bg-accent/25"
+                      className="rounded bg-accent/15 px-2 py-0.5 text-meta font-medium text-accent hover:bg-accent/25"
                     >
                       Copy link
                     </button>
                     <button
                       type="button"
                       onClick={() => onOverwrite(b)}
-                      className="rounded bg-white/5 px-2 py-0.5 text-[10px] font-medium text-white/70 hover:bg-white/10"
+                      className="rounded bg-surface-3 px-2 py-0.5 text-meta font-medium text-fg-secondary hover:bg-surface-3"
                     >
                       Overwrite
                     </button>
                     <button
                       type="button"
                       onClick={() => onStartRename(b)}
-                      className="rounded bg-white/5 px-2 py-0.5 text-[10px] font-medium text-white/70 hover:bg-white/10"
+                      className="rounded bg-surface-3 px-2 py-0.5 text-meta font-medium text-fg-secondary hover:bg-surface-3"
                     >
                       Rename
                     </button>
@@ -258,14 +258,14 @@ export function SavedBuilds() {
                         <button
                           type="button"
                           onClick={() => onDelete(b.id)}
-                          className="rounded bg-red-500/20 px-2 py-0.5 text-[10px] font-medium text-red-300 hover:bg-red-500/30"
+                          className="rounded bg-negative/10 px-2 py-0.5 text-meta font-medium text-negative hover:bg-red-500/30"
                         >
                           Confirm
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmDelete(null)}
-                          className="rounded bg-white/5 px-2 py-0.5 text-[10px] font-medium text-white/70 hover:bg-white/10"
+                          className="rounded bg-surface-3 px-2 py-0.5 text-meta font-medium text-fg-secondary hover:bg-surface-3"
                         >
                           Cancel
                         </button>
@@ -274,7 +274,7 @@ export function SavedBuilds() {
                       <button
                         type="button"
                         onClick={() => setConfirmDelete(b.id)}
-                        className="rounded bg-white/5 px-2 py-0.5 text-[10px] font-medium text-red-300/70 hover:bg-red-500/20 hover:text-red-300"
+                        className="rounded bg-surface-3 px-2 py-0.5 text-meta font-medium text-negative/70 hover:bg-negative/10 hover:text-negative"
                       >
                         Delete
                       </button>
@@ -292,11 +292,11 @@ export function SavedBuilds() {
           type="button"
           onClick={onExportAll}
           disabled={items.length === 0}
-          className="flex-1 rounded bg-white/5 px-2 py-1 text-[10px] font-medium text-white/60 hover:bg-white/10 disabled:opacity-40"
+          className="flex-1 rounded bg-surface-3 px-2 py-1 text-meta font-medium text-fg-secondary hover:bg-surface-3 disabled:opacity-40"
         >
           Export all
         </button>
-        <label className="flex-1 cursor-pointer rounded bg-white/5 px-2 py-1 text-center text-[10px] font-medium text-white/60 hover:bg-white/10">
+        <label className="flex-1 cursor-pointer rounded bg-surface-3 px-2 py-1 text-center text-meta font-medium text-fg-secondary hover:bg-surface-3">
           Import
           <input
             type="file"

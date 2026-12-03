@@ -32,7 +32,7 @@ export function PalettePicker({ color, palette, onSelect }: Props) {
         style={{ background: color }}
       />
       {open && (
-        <div className="absolute right-0 z-30 mt-2 space-y-2 rounded-lg bg-panelraised p-3 shadow-xl ring-1 ring-black/40">
+        <div className="absolute right-0 z-30 mt-2 space-y-2 rounded-card bg-panelraised p-3 shadow-xl ring-1 ring-black/40">
           {rows.map((row, rowIndex) => (
             <div key={rowIndex} className="flex gap-2">
               {row.map((c, i) => (
@@ -45,7 +45,7 @@ export function PalettePicker({ color, palette, onSelect }: Props) {
                     setOpen(false)
                   }}
                   style={{ background: c }}
-                  className={`h-10 w-10 rounded border shadow-inner transition pointer-coarse:h-12 pointer-coarse:w-12 ${
+                  className={`h-10 w-10 rounded border shadow-inner transition-colors pointer-coarse:h-12 pointer-coarse:w-12 ${
                     c.toLowerCase() === color.toLowerCase()
                       ? 'border-accent ring-2 ring-accent'
                       : 'border-white/30 hover:border-white/60'

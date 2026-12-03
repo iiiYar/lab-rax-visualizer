@@ -1,10 +1,13 @@
 import { useRef, useState } from 'react'
+import { Minus, Plus } from 'lucide-react'
 import { MAX_U, MIN_U } from '../../domain/constants'
 import { totalPartCount } from '../../domain/parts-list'
 import { DESIGN_LIMIT_NOTE, DESIGN_LIMIT_U } from '../../domain/sources'
 import { useBuildStore } from '../../store/use-build-store'
-import { AdPanel } from './ad-panel'
-import { ControlsPanel } from './controls-panel'
+import { STEPS, useWorkspace } from '../../store/use-workspace'
+import { useT } from '../../i18n'
+import { StepContent } from '../shell/step-content'
+import { STEP_META } from '../shell/steps'
 
 type Snap = 'peek' | 'expanded'
 
@@ -36,15 +39,12 @@ interface DragState {
  * remember opening.
  */
 export function ControlsSheet() {
+  const t = useT()
   const rackU = useBuildStore((s) => s.rackU)
-  const segments = useBuildStore((s) => s.segments)
-  const joinerModel = useBuildStore((s) => s.joinerModel)
   const setRackU = useBuildStore((s) => s.setRackU)
-  const parts = useBuildStore((s) => s.parts)
-  const toggles = useBuildStore((s) => s.toggles)
-  const shelves = useBuildStore((s) => s.shelves)
-  const palette = useBuildStore((s) => s.palette)
-  const count = totalPartCount({ rackU, segments, joinerModel, parts, toggles, shelves, palette })
+  const count = useBuildStore((s) => totalPartCount(s))
+  const step = useWorkspace((s) => s.step)
+  const setStep = useWorkspace((s) => s.setStep)
 
   const [snap, setSnap] = useState<Snap>('peek')
   const [dragging, setDragging] = useState(false)
@@ -120,7 +120,7 @@ export function ControlsSheet() {
     <section
       id="controls-sheet"
       ref={sheetRef}
-      className={`absolute inset-x-0 bottom-0 z-20 flex h-[78dvh] flex-col rounded-t-2xl border-t border-white/10 bg-panel/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_32px_rgba(0,0,0,0.5)] backdrop-blur md:hidden ${
+      className={`absolute inset-x-0 bottom-0 z-20 flex h-[78dvh] flex-col rounded-t-panel border-t border-line/10 bg-surface-1 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(0,0,0,0.4)] md:hidden ${
         dragging ? 'transition-none' : 'transition-transform duration-200 ease-out'
       }`}
       style={{ transform: `translateY(${translateY})` }}
@@ -129,7 +129,7 @@ export function ControlsSheet() {
         type="button"
         aria-expanded={snap === 'expanded'}
         aria-controls="controls-sheet"
-        aria-label={snap === 'expanded' ? 'Collapse controls' : 'Expand controls'}
+        aria-label={snap === 'expanded' ? t('collapseControls') : t('expandControls')}
         onPointerDown={onHandlePointerDown}
         onPointerMove={onHandlePointerMove}
         onPointerUp={endDrag}
@@ -137,7 +137,7 @@ export function ControlsSheet() {
         onKeyDown={onHandleKeyDown}
         className="flex h-7 touch-none select-none items-center justify-center"
       >
-        <span className="h-1 w-10 rounded-full bg-white/25" />
+        <span className="h-1 w-10 rounded-full bg-fg/25" />
       </button>
 
       {snap === 'peek' && (
@@ -145,35 +145,60 @@ export function ControlsSheet() {
           <div className="flex items-center gap-2">
             <button
               type="button"
+              aria-label="1U shorter"
               onClick={() => setRackU(Math.max(MIN_U, rackU - 1))}
-              className="grid h-11 w-11 place-items-center rounded-md bg-white/5 text-lg text-white/80 hover:bg-white/10"
+              className="grid size-11 place-items-center rounded-control bg-surface-3 text-fg-secondary"
             >
-              −
+              <Minus size={16} strokeWidth={1.5} aria-hidden />
             </button>
-            <span className="w-10 text-center text-sm font-semibold text-white/80">{rackU}U</span>
+            <span className="w-12 text-center font-mono text-body text-fg">{rackU}U</span>
             <button
               type="button"
+              aria-label="1U taller"
               onClick={() => setRackU(Math.min(MAX_U, rackU + 1))}
-              className="grid h-11 w-11 place-items-center rounded-md bg-white/5 text-lg text-white/80 hover:bg-white/10"
+              className="grid size-11 place-items-center rounded-control bg-surface-3 text-fg-secondary"
             >
-              +
+              <Plus size={16} strokeWidth={1.5} aria-hidden />
             </button>
           </div>
-          <span className="text-right text-xs text-white/50">
-            {count} parts
-            {/* Same limit as the header chip — the sheet is the only height
-                control on a touch screen, so the warning has to live here too. */}
+          <span className="text-end text-caption text-fg-secondary">
+            <bdi>{t('partCount', { n: count })}</bdi>
+            {/* Same limit as the top bar; the sheet is the only height control on a touch screen. */}
             {rackU > DESIGN_LIMIT_U && (
-              <span className="block text-[11px] text-amber-300" title={DESIGN_LIMIT_NOTE}>
-                past {DESIGN_LIMIT_U}U limit
+              <span className="block text-meta text-warning" title={DESIGN_LIMIT_NOTE}>
+                {t('pastLimit', { n: DESIGN_LIMIT_U })}
               </span>
             )}
           </span>
         </div>
       )}
 
-      <div className="scroll-thin min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3">
-        <ControlsPanel footer={<AdPanel variant="inline" />} />
+      {snap === 'expanded' && (
+        <div role="tablist" aria-label={t('steps')} className="scrollbar-none flex gap-1 overflow-x-auto px-3 pb-2">
+          {[...STEPS, 'library' as const].map((id) => {
+            const { icon: Icon, label } = STEP_META[id]
+            const active = step === id
+            return (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setStep(id)}
+                className={`flex h-11 shrink-0 items-center gap-2 rounded-control px-3 text-caption transition-colors ${
+                  active ? 'bg-surface-3 text-fg' : 'text-fg-secondary'
+                }`}
+              >
+                <Icon size={16} strokeWidth={1.5} aria-hidden />
+                {t(label)}
+              </button>
+            )
+          })}
+        </div>
+      )}
+
+      <div className="scroll-thin min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
+        <StepContent step={step} />
       </div>
     </section>
   )

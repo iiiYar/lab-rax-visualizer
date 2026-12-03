@@ -67,12 +67,12 @@ export function ShelfEditor() {
     // Devices for this shelf (fans etc.) are edited in the Devices
     // section below — see DeviceEditor and SHELF_DEVICE_SLOTS.
     return (
-      <div key={shelf.id} className="flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded bg-black/30 p-2">
-        <span className="w-12 shrink-0 text-[10px] text-white/40">{rowLabel}</span>
+      <div key={shelf.id} className="flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded bg-surface-3 p-2">
+        <span className="w-12 shrink-0 text-meta text-fg-muted">{rowLabel}</span>
         <select
           value={shelf.shelfType}
           onChange={(e) => setShelfType(shelf.id, e.target.value as ShelfType)}
-          className="h-7 min-w-0 flex-1 basis-32 rounded bg-black/40 px-1 text-xs text-white outline-none ring-1 ring-white/10 pointer-coarse:h-11"
+          className="h-7 min-w-0 flex-1 basis-32 rounded bg-surface-3 px-1 text-caption text-fg outline-none ring-1 ring-line/10 pointer-coarse:h-11"
         >
           {options.map((t) => (
             <option key={t.id} value={t.id}>
@@ -100,7 +100,7 @@ export function ShelfEditor() {
               disabled={!ok}
               onClick={() => setShelfSide(shelf.id, target)}
               title={ok ? `Move this shelf to the ${target} rails` : `No room on the ${target} rails at these rows`}
-              className="h-7 rounded bg-black/40 px-1.5 text-[10px] text-white/60 ring-1 ring-white/10 hover:bg-white/10 disabled:opacity-30 pointer-coarse:h-11"
+              className="h-7 rounded bg-surface-3 px-1.5 text-meta text-fg-secondary ring-1 ring-line/10 hover:bg-surface-3 disabled:opacity-30 pointer-coarse:h-11"
             >
               {target === 'back' ? 'Move to back' : 'Move to front'}
             </button>
@@ -116,7 +116,7 @@ export function ShelfEditor() {
           <button
             type="button"
             onClick={() => removeShelf(shelf.id)}
-            className="grid rounded px-1.5 text-white/40 hover:bg-red-500/20 hover:text-red-300 pointer-coarse:h-11 pointer-coarse:w-11 pointer-coarse:place-items-center"
+            className="grid rounded px-1.5 text-fg-muted hover:bg-negative/10 hover:text-negative pointer-coarse:h-11 pointer-coarse:w-11 pointer-coarse:place-items-center"
             title="Remove shelf"
           >
             ✕
@@ -136,16 +136,16 @@ export function ShelfEditor() {
       {sections.map(({ side, title, full }) => {
         const list = sorted.filter((sh) => shelfSide(sh) === side)
         return (
-          <div key={side} className="rounded-lg border border-white/5 bg-black/20 p-3">
+          <div key={side} className="rounded-card border border-line/10 bg-surface-2 p-3">
             <div className="mb-2 flex items-center justify-between">
-              <span className="text-sm font-medium">{title}</span>
-              <span className="text-xs text-white/50">
+              <span className="text-body font-medium">{title}</span>
+              <span className="text-caption text-fg-secondary">
                 {used[side]}U / {rackU}U
               </span>
             </div>
             <div className="scroll-thin max-h-72 space-y-2 overflow-y-auto pr-1 pointer-coarse:max-h-none">
               {list.length === 0 && (
-                <p className="rounded bg-black/20 p-2 text-center text-[11px] text-white/40">
+                <p className="rounded bg-surface-2 p-2 text-center text-meta text-fg-muted">
                   No {side} shelves — add one below.
                 </p>
               )}
@@ -155,12 +155,12 @@ export function ShelfEditor() {
               type="button"
               onClick={() => addShelf(side)}
               disabled={full}
-              className="mt-2 w-full rounded bg-accent/20 px-2 py-1.5 text-xs font-medium text-accent hover:bg-accent/30 disabled:opacity-40 pointer-coarse:py-3"
+              className="mt-2 w-full rounded bg-accent/20 px-2 py-1.5 text-caption font-medium text-accent hover:bg-accent/30 disabled:opacity-40 pointer-coarse:py-3"
             >
               {side === 'front' ? 'Add front shelf' : 'Add back shelf'}
             </button>
             {full && (
-              <p className="mt-1 text-[10px] text-white/40">
+              <p className="mt-1 text-meta text-fg-muted">
                 No room on the {side} rails — remove or shrink a shelf to add another.
               </p>
             )}

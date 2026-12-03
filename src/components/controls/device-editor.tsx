@@ -65,11 +65,11 @@ export function DeviceEditor() {
         }
 
         return (
-          <div key={shelf.id} className="rounded-lg border border-white/5 bg-black/20 p-3">
+          <div key={shelf.id} className="rounded-card border border-line/10 bg-surface-2 p-3">
             <div className="mb-2 flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <div className="truncate text-sm font-medium">{shelfTypeLabel(shelf.shelfType)}</div>
-                <div className="text-[10px] text-white/40">{rowLabel}</div>
+                <div className="truncate text-body font-medium">{shelfTypeLabel(shelf.shelfType)}</div>
+                <div className="text-meta text-fg-muted">{rowLabel}</div>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
                 {parts.map((part, i) => (
@@ -83,14 +83,14 @@ export function DeviceEditor() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2 rounded bg-black/30 p-1.5">
-              <span className="w-12 text-[10px] text-white/40">Slot</span>
+            <div className="flex items-center gap-2 rounded bg-surface-3 p-1.5">
+              <span className="w-12 text-meta text-fg-muted">Slot</span>
               <select
                 value={value}
                 onChange={(e) =>
                   fillShelfDevices(shelf.id, (e.target.value || null) as DeviceType | null)
                 }
-                className="h-7 flex-1 rounded bg-black/40 px-1 text-xs text-white outline-none ring-1 ring-white/10 pointer-coarse:h-11"
+                className="h-7 flex-1 rounded bg-surface-3 px-1 text-caption text-fg outline-none ring-1 ring-line/10 pointer-coarse:h-11"
               >
                 <option value="">Empty</option>
                 {accepts.map((device) => (
